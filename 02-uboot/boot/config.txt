@@ -1,0 +1,4 @@
+enable_uart=1
+kernel=u-boot.bin
+arm_64bit=1
+dtoverlay=disable-bt
