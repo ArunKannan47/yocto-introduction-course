@@ -213,11 +213,7 @@ sudo apt install libssl-dev
 sudo apt install uuid-dev
 ```
  
-And the cross-compiler itself:
- 
-```bash
-sudo apt install gcc-aarch64-linux-gnu
-```
+
  
 | Error | Package | Why it's needed |
 |---|---|---|
