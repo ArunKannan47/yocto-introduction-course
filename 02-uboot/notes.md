@@ -1,4 +1,4 @@
-Raspberry Pi U-Boot Build from Source
+# Raspberry Pi U-Boot Build from Source
  
 ## Environment
  
@@ -29,10 +29,100 @@ QEMU 8.2, which has no `raspi4b` machine; that machine arrived in QEMU 9.0.
  
 ---
  
+## Part 0: Install QEMU 11.0.3 
+ 
+I don't have a Raspberry Pi, so I run U-Boot in QEMU. I need a recent QEMU for
+the `raspi4b` machine, so I built version 11.0.3 from source.
+ 
+### Install the prerequisites
+ 
+```bash
+sudo apt update
+sudo apt install -y --no-install-recommends \
+    build-essential ca-certificates curl xz-utils \
+    ninja-build pkg-config python3 python3-venv \
+    libglib2.0-dev libpixman-1-dev libslirp-dev libfdt-dev zlib1g-dev
+```
+ 
+The slide says `sudo update`; the correct command is `sudo apt update`.
+ 
+| Package | Why QEMU needs it |
+|---|---|
+| `build-essential` | Native `gcc`, `make` |
+| `ninja-build`, `python3`, `python3-venv` | QEMU's build uses Meson (run in a Python virtual environment) and Ninja |
+| `pkg-config` | Finds the libraries below during `./configure` |
+| `libglib2.0-dev` | GLib, QEMU's core utility library |
+| `libpixman-1-dev` | Pixel manipulation for the emulated display |
+| `libslirp-dev` | User-mode networking (`--enable-slirp`) |
+| `libfdt-dev` | Device-tree library; QEMU reads and edits the DTB passed with `-dtb` |
+| `zlib1g-dev` | Compression |
+| `curl`, `xz-utils`, `ca-certificates` | Downloading and unpacking the source tarball |
+ 
+### Download, configure and build
+ 
+From my home folder:
+ 
+```bash
+cd ~
+curl -fsSL "https://download.qemu.org/qemu-11.0.3.tar.xz" -o qemu.tar.xz
+tar xf qemu.tar.xz
+cd qemu-11.0.3/
+./configure \
+    --prefix=/usr/local \
+    --target-list=aarch64-softmmu \
+    --enable-slirp \
+    --disable-docs --disable-gtk --disable-sdl --disable-vnc \
+    --disable-curses --disable-spice --disable-guest-agent
+make -j"$(nproc)"
+```
+ 
+| Configure option | Meaning |
+|---|---|
+| `--prefix=/usr/local` | Install location (combined with `DESTDIR` below) |
+| `--target-list=aarch64-softmmu` | Build only the 64-bit ARM *system* emulator (`qemu-system-aarch64`), not every architecture. This saves a lot of build time |
+| `--enable-slirp` | User-mode networking, no root or bridge setup needed |
+| `--disable-docs/gtk/sdl/vnc/curses/spice` | No documentation or graphical front ends; I only need the serial console |
+| `--disable-guest-agent` | The agent is for running inside guests; not needed here |
+ 
+### Install
+ 
+```bash
+make install DESTDIR=../qemu-out
+```
+ 
+`DESTDIR` installs into a staging folder instead of the real `/usr/local`, so no
+`sudo` is needed and the system stays untouched. Because QEMU's `make` runs from
+its internal `build/` folder, `../qemu-out` resolved to `~/qemu-11.0.3/qemu-out`.
+ 
+My home folder afterwards:
+ 
+```text
+arunkannan@worklab:~$ ls
+build_uboot  Documents  hello-shared  Music     Public       qemu.tar.xz  Templates
+Desktop      Downloads  index.html    Pictures  qemu-11.0.3  snap         Videos
+```
+ 
+### Verify
+ 
+```text
+arunkannan@worklab:~$ cd qemu-11.0.3/qemu-out/usr/local/bin/
+arunkannan@worklab:~/qemu-11.0.3/qemu-out/usr/local/bin$ ls
+qemu-edid  qemu-io   qemu-pr-helper       qemu-system-aarch64
+qemu-img   qemu-nbd  qemu-storage-daemon  qemu-vmsr-helper
+arunkannan@worklab:~/qemu-11.0.3/qemu-out/usr/local/bin$ ./qemu-system-aarch64 --version
+QEMU emulator version 11.0.3
+Copyright (c) 2003-2026 Fabrice Bellard and the QEMU Project developers
+```
+ 
+
+ 
+---
+ 
 ## Part 1: Build the binaries
  
 ### Task 1.1: Clone the source
-
+ 
+I ran:
  
 ```bash
 mkdir -p ~/build_uboot && cd ~/build_uboot
@@ -355,20 +445,7 @@ for `/dev/sdX`, then be given to QEMU with
  
 ### Task 2.6: Boot (QEMU)
  
-**Checking my QEMU build:**
- 
-```text
-arunkannan@worklab:~/qemu-11.0.3/qemu-out/usr/local/bin$ ls
-qemu-edid  qemu-io   qemu-pr-helper       qemu-system-aarch64
-qemu-img   qemu-nbd  qemu-storage-daemon  qemu-vmsr-helper
-arunkannan@worklab:~/qemu-11.0.3/qemu-out/usr/local/bin$ ./qemu-system-aarch64 --version
-QEMU emulator version 11.0.3
-Copyright (c) 2003-2026 Fabrice Bellard and the QEMU Project developers
-```
- 
-`make install DESTDIR=../qemu-out` ran from QEMU's internal `build/` folder, so
-the install ended up in `~/qemu-11.0.3/qemu-out/`. It isn't on `PATH`, so I call
-it by path.
+QEMU is installed at `~/qemu-11.0.3/qemu-out/usr/local/bin/` (see Part 0).
  
 **Getting the paths right.** My first attempts from `~/build_uboot/boot` used
 the wrong relative path to QEMU:
